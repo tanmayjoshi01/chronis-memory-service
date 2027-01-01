@@ -2,22 +2,39 @@
 import express from "express";
 import helmet from "helmet";
 import cors from "cors";
+import cookieParser from "cookie-parser";
+
 import { checkDatabase } from "./config/database.js";
+import authRoutes from "./routes/auth.routes.js";
+import { errorMiddleware } from "./middleware/error.middleware.js";
 
 const app = express();
 
+const frontendOrigin =
+    process.env.FRONTEND_ORIGIN ?? "http://localhost:5173";
+
+// Security headers.
 app.use(helmet());
 
+// Restrict browser access to the configured frontend.
 app.use(cors({
-    origin: "http://localhost:5173",
-    credentials: true
+    origin: frontendOrigin,
+    credentials: true,
+    methods: ["GET", "POST", "OPTIONS"],
+    allowedHeaders: [
+        "Content-Type",
+        "X-CSRF-Token"
+    ]
 }));
 
+// Request parsing.
 app.use(express.json({
     limit: "1mb"
 }));
 
-// Checks whether the Express process is running.
+app.use(cookieParser());
+
+// Liveness check.
 app.get("/health/live", (_req, res) => {
     res.status(200).json({
         status: "OK",
@@ -26,7 +43,7 @@ app.get("/health/live", (_req, res) => {
     });
 });
 
-// Checks whether PostgreSQL is accessible.
+// Database readiness check.
 app.get("/health/ready", async (_req, res) => {
     try {
         await checkDatabase();
@@ -44,5 +61,11 @@ app.get("/health/ready", async (_req, res) => {
         });
     }
 });
+
+// Authentication routes.
+app.use("/auth", authRoutes);
+
+// Central error handling must be registered last.
+app.use(errorMiddleware);
 
 export default app;

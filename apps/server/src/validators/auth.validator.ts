@@ -22,4 +22,20 @@ export const registerSchema = z.object({
         .optional()
 });
 
+export const loginSchema = z.object({
+    email: z
+        .string()
+        .trim()
+        .email("Enter a valid email address.")
+        .max(254, "Email address is too long.")
+        .transform((value) => value.toLowerCase()),
+
+    password: z
+        .string()
+        .min(1, "Password is required.")
+        .max(128, "Invalid credentials.")
+});
+
 export type RegisterInput = z.infer<typeof registerSchema>;
+
+export type LoginInput = z.infer<typeof loginSchema>;

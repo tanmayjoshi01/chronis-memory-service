@@ -1,15 +1,19 @@
 
-import { ZodError } from "zod";
-
-import { registerSchema } from "../validators/auth.validator.js";
+import {
+    registerSchema,
+    loginSchema
+} from "../validators/auth.validator.js";
 
 import {
     createUser,
     findUserByEmail,
+    findUserCredentialsByEmail,
     type PublicUser
 } from "../repositories/user.repository.js";
 
-import { hashPassword } from "./password.service.js";
+import { hashPassword, verifyPassword } from "./password.service.js";
+
+import { createUserSession } from "./session.service.js";
 
 export class EmailAlreadyRegisteredError extends Error {
     constructor() {
@@ -18,14 +22,19 @@ export class EmailAlreadyRegisteredError extends Error {
     }
 }
 
+export class InvalidCredentialsError extends Error {
+    constructor() {
+        super("Invalid email or password.");
+        this.name = "InvalidCredentialsError";
+    }
+}
+
+// Registration.
 export async function registerUser(
     input: unknown
 ): Promise<PublicUser> {
-
-    // Step 1: Validate and normalize registration input.
     const validatedInput = registerSchema.parse(input);
 
-    // Step 2: Check whether the email already exists.
     const existingUser = await findUserByEmail(
         validatedInput.email
     );
@@ -34,22 +43,17 @@ export async function registerUser(
         throw new EmailAlreadyRegisteredError();
     }
 
-    // Step 3: Hash the password using Argon2id.
     const passwordHash = await hashPassword(
         validatedInput.password
     );
 
-    // Step 4: Create the user.
     try {
         return await createUser({
             email: validatedInput.email,
             passwordHash,
             displayName: validatedInput.displayName ?? null
         });
-
     } catch (error) {
-
-        // Handle concurrent registration attempts.
         if (
             typeof error === "object" &&
             error !== null &&
@@ -61,4 +65,46 @@ export async function registerUser(
 
         throw error;
     }
+}
+
+// Login.
+export async function loginUser(
+    input: unknown
+): Promise<{
+    user: PublicUser;
+    token: string;
+    expiresAt: Date;
+}> {
+    const validatedInput = loginSchema.parse(input);
+
+    const user = await findUserCredentialsByEmail(
+        validatedInput.email
+    );
+
+    if (!user) {
+        throw new InvalidCredentialsError();
+    }
+
+    const passwordMatches = await verifyPassword(
+        validatedInput.password,
+        user.passwordHash
+    );
+
+    if (!passwordMatches) {
+        throw new InvalidCredentialsError();
+    }
+
+    const session = await createUserSession(user.id);
+
+    // Never expose the stored password hash.
+    const {
+        passwordHash: _passwordHash,
+        ...publicUser
+    } = user;
+
+    return {
+        user: publicUser,
+        token: session.token,
+        expiresAt: session.expiresAt
+    };
 }

@@ -8,6 +8,13 @@
       "when": 1798803465950,
       "tag": "0000_goofy_lady_vermin",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798820666715,
+      "tag": "0001_spotty_smiling_tiger",
+      "breakpoints": true
     }
   ]
 }
