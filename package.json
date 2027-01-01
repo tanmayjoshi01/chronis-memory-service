@@ -1,3 +1,4 @@
+
 {
   "name": "chronis-memory-service",
   "version": "0.1.0",
@@ -15,6 +16,13 @@
     "typecheck:web": "npm run typecheck -w @chronis/web"
   },
   "allowScripts": {
-    "esbuild@0.28.2": true
+    "esbuild@0.28.2": true,
+    "esbuild@0.18.20": true,
+    "esbuild@0.25.12": true
+  },
+  "overrides": {
+    "@esbuild-kit/core-utils": {
+      "esbuild": "0.25.12"
+    }
   }
 }
