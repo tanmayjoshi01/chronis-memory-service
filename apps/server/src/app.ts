@@ -5,7 +5,10 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 
 import { checkDatabase } from "./config/database.js";
+
 import authRoutes from "./routes/auth.routes.js";
+import deviceRoutes from "./routes/device.routes.js";
+
 import { errorMiddleware } from "./middleware/error.middleware.js";
 
 const app = express();
@@ -13,28 +16,25 @@ const app = express();
 const frontendOrigin =
     process.env.FRONTEND_ORIGIN ?? "http://localhost:5173";
 
-// Security headers.
 app.use(helmet());
 
-// Restrict browser access to the configured frontend.
 app.use(cors({
     origin: frontendOrigin,
     credentials: true,
     methods: ["GET", "POST", "OPTIONS"],
     allowedHeaders: [
         "Content-Type",
-        "X-CSRF-Token"
+        "X-CSRF-Token",
+        "Authorization"
     ]
 }));
 
-// Request parsing.
 app.use(express.json({
     limit: "1mb"
 }));
 
 app.use(cookieParser());
 
-// Liveness check.
 app.get("/health/live", (_req, res) => {
     res.status(200).json({
         status: "OK",
@@ -43,7 +43,6 @@ app.get("/health/live", (_req, res) => {
     });
 });
 
-// Database readiness check.
 app.get("/health/ready", async (_req, res) => {
     try {
         await checkDatabase();
@@ -62,10 +61,10 @@ app.get("/health/ready", async (_req, res) => {
     }
 });
 
-// Authentication routes.
 app.use("/auth", authRoutes);
 
-// Central error handling must be registered last.
+app.use("/devices", deviceRoutes);
+
 app.use(errorMiddleware);
 
 export default app;
