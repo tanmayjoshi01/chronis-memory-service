@@ -14,7 +14,8 @@ export const registerDeviceSchema = z.object({
 });
 
 export const switchStateSchema = z.object({
-    switchState: z.boolean()
+    switchState: z.boolean(),
+    reportTimestamp: z.string().datetime({ offset: true }).optional()
 });
 
 export type RegisterDeviceInput =

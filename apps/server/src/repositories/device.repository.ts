@@ -128,16 +128,31 @@ export async function updateOwnedDeviceSwitch(
 // Authenticated device reports its switch state.
 export async function updateReportedDeviceSwitch(
     deviceId: string,
-    switchState: boolean
+    switchState: boolean,
+    reportTimestamp?: string
 ): Promise<PublicDevice | null> {
-    const [device] = await db
-        .update(devices)
-        .set({
+    return db.transaction(async tx => {
+        const [current] = await tx.select({
+            switchState: devices.switchState,
+            switchUpdatedAt: devices.switchUpdatedAt
+        }).from(devices).where(eq(devices.id, deviceId)).for("update");
+        if (!current) return null;
+        const reportTime = reportTimestamp ? new Date(reportTimestamp) : new Date();
+        if (Number.isNaN(reportTime.getTime())) return null;
+        const currentTime = current.switchUpdatedAt.getTime();
+        const reportTimeMs = reportTime.getTime();
+        if (reportTimeMs < currentTime) return tx.select(publicDeviceFields).from(devices)
+            .where(eq(devices.id, deviceId)).then(rows => rows[0] ?? null);
+        if (reportTimeMs === currentTime) {
+            if (current.switchState === false || switchState === true) {
+                return tx.select(publicDeviceFields).from(devices)
+                    .where(eq(devices.id, deviceId)).then(rows => rows[0] ?? null);
+            }
+        }
+        const [device] = await tx.update(devices).set({
             switchState,
-            switchUpdatedAt: sql`now()`
-        })
-        .where(eq(devices.id, deviceId))
-        .returning(publicDeviceFields);
-
-    return device ?? null;
+            switchUpdatedAt: reportTimestamp ? reportTime : sql`now()`
+        }).where(eq(devices.id, deviceId)).returning(publicDeviceFields);
+        return device ?? null;
+    });
 }

@@ -111,10 +111,12 @@ export async function authenticateDevice(
 
 export async function reportDeviceSwitch(
     deviceId: string,
-    switchState: boolean
+    switchState: boolean,
+    reportTimestamp?: string
 ): Promise<PublicDevice | null> {
     return updateReportedDeviceSwitch(
         deviceId,
-        switchState
+        switchState,
+        reportTimestamp
     );
 }

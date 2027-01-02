@@ -110,7 +110,8 @@ export async function reportSwitchController(
 
     const device = await reportDeviceSwitch(
         deviceId,
-        input.switchState
+        input.switchState,
+        input.reportTimestamp
     );
 
     if (!device) {
