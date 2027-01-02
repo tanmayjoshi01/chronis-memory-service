@@ -8,6 +8,10 @@ import { checkDatabase } from "./config/database.js";
 
 import authRoutes from "./routes/auth.routes.js";
 import deviceRoutes from "./routes/device.routes.js";
+import eventRoutes from "./routes/event.routes.js";
+import memoryRoutes from "./routes/memory.routes.js";
+import exportRoutes from "./routes/export.routes.js";
+import privacyRoutes from "./routes/privacy.routes.js";
 
 import { errorMiddleware } from "./middleware/error.middleware.js";
 
@@ -64,6 +68,10 @@ app.get("/health/ready", async (_req, res) => {
 app.use("/auth", authRoutes);
 
 app.use("/devices", deviceRoutes);
+app.use(eventRoutes);
+app.use("/api", memoryRoutes);
+app.use("/api", exportRoutes);
+app.use("/api", privacyRoutes);
 
 app.use(errorMiddleware);
 
