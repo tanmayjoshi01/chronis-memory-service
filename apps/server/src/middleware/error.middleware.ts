@@ -21,15 +21,33 @@ import {
     DeviceCaptureDisabledError,
     EventConflictError
 } from "../errors/ingestion.errors.js";
+import { PrivacyConfirmationError } from "../services/privacy.service.js";
 
 export function errorMiddleware(
     error: unknown,
     _req: Request,
     res: Response,
-    _next: NextFunction
+    next: NextFunction
 ) {
     if (res.headersSent) {
-        return;
+        return next(error);
+    }
+
+    // HTTP request parsing errors.
+    if (typeof error === "object" && error !== null) {
+        if ("type" in error) {
+            if (error.type === "entity.too.large") {
+                return res.status(413).json({
+                    message: "Request body exceeds the allowed size."
+                });
+            }
+
+            if (error.type === "entity.parse.failed") {
+                return res.status(400).json({
+                    message: "Malformed JSON request."
+                });
+            }
+        }
     }
 
     // Request validation errors.
@@ -69,7 +87,7 @@ export function errorMiddleware(
         });
     }
 
-    // Privacy switch errors.
+    // Privacy switch enforcement.
     if (error instanceof DeviceCaptureDisabledError) {
         return res.status(403).json({
             message: error.message
@@ -83,8 +101,15 @@ export function errorMiddleware(
         });
     }
 
-    // Unexpected internal errors.
-    console.error("Unhandled application error:", error);
+    if (error instanceof PrivacyConfirmationError) {
+        return res.status(400).json({
+            message: error.message
+        });
+    }
+
+    // Never log raw errors, request bodies,
+    // credentials or captured transcript content.
+    console.error("Unhandled application error.");
 
     return res.status(500).json({
         message: "An unexpected server error occurred."
