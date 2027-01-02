@@ -18,12 +18,15 @@ if (!process.env.DATABASE_URL) {
 
 const { default: app } = await import("./app.js");
 const { closeDatabase } = await import("./config/database.js");
+const { startExportWorker } = await import("./services/export.service.js");
 
 const PORT = Number(process.env.PORT) || 5000;
 
 const server = app.listen(PORT, () => {
     console.log(`Chronis API running on port ${PORT}`);
 });
+
+const exportWorker = startExportWorker();
 
 let shuttingDown = false;
 
@@ -36,6 +39,7 @@ function shutdown(signal: string) {
 
     server.close(async (error) => {
         try {
+            await exportWorker.stop();
             await closeDatabase();
 
             if (error) {
