@@ -10,13 +10,15 @@ import {
 
 export async function ingestEvents(
     deviceId: string,
-    input: unknown
+    input: unknown,
+    secretHash?: string
 ) {
     const validated = ingestEventsSchema.parse(input);
 
     return ingestDeviceEvents(
         deviceId,
-        validated.events
+        validated.events,
+        secretHash
     );
 }
 

@@ -1,3 +1,5 @@
+import { lockMemoryOwner } from "./memory.repository.js";
+import { regenerateLockedMemories } from "../services/memory.service.js";
 
 import {
     and,
@@ -29,20 +31,31 @@ export type IngestionResult = {
  */
 export async function ingestDeviceEvents(
     deviceId: string,
-    inputEvents: IngestEventInput[]
+    inputEvents: IngestEventInput[],
+    secretHash?: string
 ): Promise<IngestionResult> {
     return db.transaction(async (tx) => {
+
+        // Acquire the user lock before the device lock for memory formation.
+        const [owner] = await tx.select({ userId: devices.userId })
+            .from(devices).where(eq(devices.id, deviceId));
+        if (!owner) throw new DeviceNotFoundError();
+        await lockMemoryOwner(tx, owner.userId);
 
         const [device] = await tx
             .select({
                 id: devices.id,
-                switchState: devices.switchState
+                switchState: devices.switchState,
+                secretHash: devices.secretHash
             })
             .from(devices)
             .where(eq(devices.id, deviceId))
             .for("update");
 
         if (!device) {
+            throw new DeviceNotFoundError();
+        }
+        if (secretHash && device.secretHash !== secretHash) {
             throw new DeviceNotFoundError();
         }
 
@@ -124,6 +137,10 @@ export async function ingestDeviceEvents(
                 });
 
             accepted++;
+        }
+
+        if (accepted > 0) {
+            await regenerateLockedMemories(tx, owner.userId);
         }
 
         return {

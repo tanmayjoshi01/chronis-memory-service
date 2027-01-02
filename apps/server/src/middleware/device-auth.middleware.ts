@@ -4,6 +4,7 @@ import type {
     Response,
     NextFunction
 } from "express";
+import { createHash } from "node:crypto";
 
 import {
     authenticateDevice
@@ -40,6 +41,7 @@ export async function requireDeviceAuthentication(
 
         res.locals.deviceId = device.id;
         res.locals.deviceUserId = device.userId;
+        res.locals.deviceSecretHash = createHash("sha256").update(secret, "utf8").digest("hex");
 
         next();
     } catch (error) {

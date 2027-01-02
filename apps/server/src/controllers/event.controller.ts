@@ -14,10 +14,12 @@ export async function ingestEventsController(
     res: Response
 ) {
     const deviceId = res.locals.deviceId as string;
+    const secretHash = res.locals.deviceSecretHash as string;
 
     const result = await ingestEvents(
         deviceId,
-        req.body
+        req.body,
+        secretHash
     );
 
     return res.status(200).json({
