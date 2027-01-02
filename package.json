@@ -12,7 +12,9 @@
     "typecheck:server": "npm run typecheck -w @chronis/server",
     "dev:web": "npm run dev -w @chronis/web",
     "build:web": "npm run build -w @chronis/web",
-    "typecheck:web": "npm run typecheck -w @chronis/web"
+    "typecheck:web": "npm run typecheck -w @chronis/web",
+    "seed": "npm run seed -w @chronis/server",
+    "setup": "node scripts/setup.mjs"
   },
   "allowScripts": {
     "esbuild@0.28.2": true,
