@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 
 import {
     pgTable,
@@ -8,7 +9,10 @@ import {
     index,
     uniqueIndex,
     boolean,
-    bigint
+    bigint,
+    primaryKey,
+    jsonb,
+    check
 } from "drizzle-orm/pg-core";
 
 // ============================================
@@ -203,5 +207,78 @@ export const events = pgTable(
                 table.capturedAt,
                 table.sequenceNumber
             )
+    ]
+);
+
+export const memories = pgTable(
+    "memories",
+    {
+        id: uuid("id").defaultRandom().primaryKey(),
+        userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+        memoryType: varchar("memory_type", { length: 16 }).notNull(),
+        content: text("content").notNull(),
+        normalizedContent: text("normalized_content").notNull(),
+        deterministicKey: varchar("deterministic_key", { length: 64 }).notNull(),
+        firstObservedAt: timestamp("first_observed_at", { withTimezone: true, mode: "date" }).notNull(),
+        lastObservedAt: timestamp("last_observed_at", { withTimezone: true, mode: "date" }).notNull(),
+        createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).defaultNow().notNull(),
+        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).defaultNow().notNull()
+    },
+    table => [
+        uniqueIndex("memories_user_key_unique").on(table.userId, table.deterministicKey),
+        index("memories_user_observed_idx").on(table.userId, table.lastObservedAt)
+    ]
+);
+
+export const memorySources = pgTable(
+    "memory_sources",
+    {
+        memoryId: uuid("memory_id").notNull().references(() => memories.id, { onDelete: "cascade" }),
+        eventId: uuid("event_id").notNull().references(() => events.id, { onDelete: "cascade" })
+    },
+    table => [
+        primaryKey({ columns: [table.memoryId, table.eventId] }),
+        index("memory_sources_event_idx").on(table.eventId)
+    ]
+);
+export type ExportStatus = "pending" | "processing" | "completed" | "failed";
+export type PrivacyAction = "export_requested" | "export_completed" | "export_failed" | "erasure_completed";
+export type PrivacyResult = "success" | "failure";
+
+export const exportJobs = pgTable(
+    "export_jobs",
+    {
+        id: uuid("id").defaultRandom().primaryKey(),
+        userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+        status: varchar("status", { length: 16 }).$type<ExportStatus>().notNull().default("pending"),
+        requestedAt: timestamp("requested_at", { withTimezone: true, mode: "date" }).defaultNow().notNull(),
+        completedAt: timestamp("completed_at", { withTimezone: true, mode: "date" }),
+        snapshotAt: timestamp("snapshot_at", { withTimezone: true, mode: "date" }),
+        artifact: jsonb("artifact").$type<Record<string, unknown>>(),
+        failureCode: varchar("failure_code", { length: 32 })
+    },
+    table => [
+        index("export_jobs_user_requested_idx").on(table.userId, table.requestedAt),
+        index("export_jobs_status_requested_idx").on(table.status, table.requestedAt),
+        check("export_jobs_status_check", sql`${table.status} in ('pending', 'processing', 'completed', 'failed')`)
+    ]
+);
+
+export const auditEntries = pgTable(
+    "audit_entries",
+    {
+        id: uuid("id").defaultRandom().primaryKey(),
+        userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+        action: varchar("action", { length: 32 }).$type<PrivacyAction>().notNull(),
+        result: varchar("result", { length: 16 }).$type<PrivacyResult>().notNull(),
+        occurredAt: timestamp("occurred_at", { withTimezone: true, mode: "date" }).defaultNow().notNull(),
+        counts: jsonb("counts").$type<Record<string, number>>().notNull(),
+        previousHash: varchar("previous_hash", { length: 64 }),
+        integrityHash: varchar("integrity_hash", { length: 64 })
+    },
+    table => [
+        index("audit_entries_user_time_idx").on(table.userId, table.occurredAt),
+        check("audit_entries_result_check", sql`${table.result} in ('success', 'failure')`),
+        check("audit_entries_action_check", sql`${table.action} in ('export_requested', 'export_completed', 'export_failed', 'erasure_completed')`)
     ]
 );
